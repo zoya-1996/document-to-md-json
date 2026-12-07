@@ -23,7 +23,7 @@ from native_review import detect_review, format_prose_equation, image_body_witho
 from native_scope import CONTENTS, body_clip_top, detect_body, printed_toc
 from native_text import CHAPTER, LEADER, build_text_pages, extract_lines, open_sentences, squash
 from native_views import block_in_body, in_body
-from validate_bundle import Validator, atomic_json, atomic_zip, file_hash
+from validate_bundle import Validator, atomic_json, atomic_zip, file_hash, full_markdown_errors
 
 
 def read(path):
@@ -467,10 +467,10 @@ def draft(pdf_path, work, scope="body", selection=None):
             top = clip_top if number == first else None
             clip = None
             if top is not None:
-                if scope == "full":
-                    prefix = pymupdf.Rect(bounds.x0, bounds.y0, bounds.x1, top)
-                    pg["retained"] = preserve_source(page, prefix, bundle, markdown_assets, prefix=True)
-                elif word:
+                # The full Markdown keeps whatever precedes the body on its first page.
+                prefix = pymupdf.Rect(bounds.x0, bounds.y0, bounds.x1, top)
+                pg["front"] = preserve_source(page, prefix, bundle, markdown_assets, prefix=True)
+                if word:
                     pg["retained"] = [b for b in original if source_box(b, number)[3] <= top + .001]
                 clip = pymupdf.Rect(bounds.x0, top, bounds.x1, bounds.y1)
             body_bounds = clip if clip is not None else bounds
@@ -691,16 +691,17 @@ def draft(pdf_path, work, scope="body", selection=None):
             "pages":page_records, "blocks":blocks, "assets":assets}
     if word:
         body["processing"]["word_paragraphs"] = word_stats
-    if scope == "full":
-        if markdown_assets:
-            body["markdown_assets"] = [a["path"] for a in markdown_assets]
-        atomic_json(run/"markdown-context.json", {
-            "prefix":[b["markdown"] for pg in pages[:first] for b in pg.get("retained", [])],
-            "suffix":[b["markdown"] for pg in pages[last:] for b in pg["retained"]]})
-    md = full_markdown(run, body) if scope == "full" else markdown_for(body)
+    if markdown_assets:
+        body["markdown_assets"] = [a["path"] for a in markdown_assets]
+    atomic_json(run/"markdown-context.json", {
+        "prefix":[b["markdown"] for pg in pages[:first] for b in pg.get("front", pg.get("retained", []))],
+        "suffix":[b["markdown"] for pg in pages[last:] for b in pg["retained"]]})
+    full_md = full_markdown(run, body)
+    md = full_md if scope == "full" else markdown_for(body)
     atomic_json(bundle/"document.full.json", full)
     atomic_json(bundle/"document.json", body)
     write_text(bundle/"document.md", md)
+    write_text(bundle/"document.full.md", full_md)
     atomic_json(run/"review.json", issues)
     review_brief(run, body, issues, checks, joins, sheets, Path(source).resolve())
     atomic_json(run/"decisions.json", {"source_sha256":source_hash, "run_id": run.name,
@@ -918,11 +919,23 @@ def finish(run, make_zip, decisions=None, parent=None, name=None, *, sample_sour
             # Legacy drafts did not retain raw body text separately. Freeze their
             # existing full JSON and keep subsequent decisions in the body files.
             legacy = read(bundle/"document.full.json")
-            paths = [asset["path"] for asset in legacy["assets"]]
+            paths = [asset["path"] for asset in legacy["assets"]] + body.get("markdown_assets", [])
             validator.warnings.append("此工作目录的全文 JSON 来自旧版首稿。需要逐页原文留存时，请用原文件重新运行 draft。")
         full_assets = retained_asset_files(paths, validator)
         if validator.errors:
             raise ValueError("无法收集交付图片：" + "；".join(validator.errors[:5]))
+    full_md = None
+    if dual:
+        try:
+            full_md = full_markdown(run, body)
+        except ValueError:
+            if report.get("markdown_scope") == "full":
+                raise
+            validator.warnings.append("此首稿由旧版生成，缺少书前书后材料，未输出全文 Markdown。需要时请用原文件重新运行 draft。")
+        if full_md is not None:
+            problems = full_markdown_errors(body, full_md, full_assets)
+            if problems:
+                raise ValueError("全文 Markdown 校验失败：" + "；".join(problems[:5]))
     if sample_source is not None:
         from body_sample import export_samples
         return export_samples(run, report, sample_source, body)
@@ -931,16 +944,21 @@ def finish(run, make_zip, decisions=None, parent=None, name=None, *, sample_sour
         body["processing"]["model_review"] = verify_samples(run, body, changes)
     else:
         body["processing"]["model_review"] = {"reviewer": "DSH", "validation": "flagged", "items": len(issues)}
-    md = full_markdown(run, body) if report.get("markdown_scope") == "full" else body_md
+    md = full_md if report.get("markdown_scope") == "full" else body_md
     atomic_json(bundle/"document.json",body)
     write_text(bundle/"document.md",md)
+    if full_md is not None:
+        write_text(bundle/"document.full.md", full_md)
     result = {"status":"reviewed", "markdown":str(bundle/"document.md"), "json":str(bundle/"document.json"),
               "counts":validator.counts, "warnings":validator.warnings}
     if dual:
         result.update(full_json=str(bundle/"document.full.json"),
                       full_counts={"pages":report["pages"], "blocks":report["full_blocks"], "assets":report["full_images"]})
+    if full_md is not None:
+        result["full_markdown"] = str(bundle/"document.full.md")
     if parent is not None:
-        result.update(deliver(run, body, validator, parent, make_zip, name, full_assets=full_assets))
+        result.update(deliver(run, body, validator, parent, make_zip, name, full_assets=full_assets,
+                              full_markdown=full_md is not None))
     elif make_zip:
         zip_file = run/"document.zip"
         files = {p.name:p for p in (bundle/"document.json", bundle/"document.md")}
@@ -948,6 +966,8 @@ def finish(run, make_zip, decisions=None, parent=None, name=None, *, sample_sour
         if dual:
             files["document.full.json"] = bundle/"document.full.json"
             files.update(full_assets)
+        if full_md is not None:
+            files["document.full.md"] = bundle/"document.full.md"
         atomic_zip(zip_file, files)
         result["zip"] = str(zip_file)
     atomic_json(run/"review.json", all_issues)
@@ -977,7 +997,8 @@ def main():
     modes = parser.add_subparsers(dest="action", required=True)
     start = modes.add_parser("draft")
     start.add_argument("inputs", metavar="FILE", type=Path, nargs="+", help="PDF、DOCX 或 DOC")
-    start.add_argument("--scope", choices=["body", "full"], default="body", help="Markdown 默认正文，full 导出全文 Markdown。两份 JSON 均保留")
+    start.add_argument("--scope", choices=["body", "full"], default="body",
+                       help="全文 Markdown 总会另存为 .full.md；full 时 .md 也改为全文（兼容旧用法）")
     start.add_argument("--pages", help="指定正文 JSON 的物理页范围（起页-止页），默认 Markdown 与其一致")
     start.add_argument("--work", type=Path, default=Path("pdf-work"))
     end = modes.add_parser("finish")

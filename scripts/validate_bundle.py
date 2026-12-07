@@ -338,6 +338,20 @@ def retained_asset_files(paths, validator):
     return files
 
 
+def full_markdown_errors(body, markdown, delivered):
+    """Check that full Markdown keeps the reviewed body in order and links only delivered images."""
+    errors = []
+    chapter = '\n\n'.join(b['markdown'] for b in body['blocks']).rstrip('\r\n')
+    if f'\n\n{chapter}\n\n' not in '\n\n' + markdown.rstrip('\r\n') + '\n\n':
+        errors.append('Full Markdown does not contain the body blocks in source order')
+    # Raw front and back matter may quote image syntax; only bundle links are ours.
+    links, _ = image_paths(markdown)
+    for link in links:
+        if link.startswith('images/') and link not in delivered:
+            errors.append(f'Full Markdown image is not delivered: {link}')
+    return errors
+
+
 def body_scope_errors(body, source):
     """Check the reviewed body index and common provenance without inspecting raw blocks."""
     from native_views import block_in_body
@@ -423,6 +437,7 @@ def main(argv=None):
     parser.add_argument('--json', required=True, type=Path, dest='json_path')
     parser.add_argument('--full-json', type=Path, help='Full-document companion, defaults to adjacent <stem>.full.json')
     parser.add_argument('--markdown', required=True, type=Path)
+    parser.add_argument('--full-markdown', type=Path, help='Full-text Markdown, defaults to adjacent <stem>.full.md')
     parser.add_argument('--scope', choices=['body', 'full'], default='body', help='Scope of the delivered Markdown')
     parser.add_argument('--zip', type=Path, dest='zip_path')
     parser.add_argument('--report', type=Path)
@@ -435,6 +450,11 @@ def main(argv=None):
             candidate = args.json_path.with_suffix('.full.json')
             if candidate.is_file():
                 full_path = candidate
+        full_md_path = args.full_markdown
+        if full_md_path is None and full_path is not None:
+            candidate = args.json_path.with_suffix('.full.md')
+            if candidate.is_file():
+                full_md_path = candidate
         validator = Validator(data, markdown if not full_path or args.scope == 'body' else None, args.json_path.parent)
         if args.json_path.parent.resolve() != args.markdown.parent.resolve():
             validator.error('Markdown and JSON must share one output directory')
@@ -443,6 +463,8 @@ def main(argv=None):
         validator.run()
         files = {args.json_path.name: args.json_path, args.markdown.name: args.markdown, **validator.asset_files}
         full_counts = None
+        if full_md_path is not None and full_path is None:
+            validator.error('Full Markdown requires the full JSON companion')
         if full_path is not None:
             full = json.loads(full_path.read_text(encoding='utf-8'))
             if full_path.parent.resolve() != args.json_path.parent.resolve():
@@ -452,13 +474,24 @@ def main(argv=None):
             if not isinstance(full, dict):
                 raise ValueError('Full JSON must be an object')
             paths = [asset['path'] for asset in full['assets']]
-            if args.scope == 'full':
+            if args.scope == 'full' or full_md_path is not None:
                 paths.extend(data.get('markdown_assets', []))
+            if args.scope == 'full':
                 if not validator.errors:
                     chapter = '\n\n'.join(b['markdown'] for b in data['blocks']).rstrip('\r\n')
                     if f'\n\n{chapter}\n\n' not in '\n\n' + markdown.rstrip('\r\n') + '\n\n':
                         validator.error('Full Markdown does not contain the body blocks in source order')
-            files.update(retained_asset_files(paths, validator))
+            retained = retained_asset_files(paths, validator)
+            files.update(retained)
+            if full_md_path is not None:
+                if full_md_path.parent.resolve() != args.json_path.parent.resolve():
+                    validator.error('Full Markdown must share the output directory')
+                if any(same_file(full_md_path, path) for path in (args.json_path, args.markdown, full_path)):
+                    validator.error('Full Markdown must be a separate file')
+                if not validator.errors:
+                    validator.errors.extend(full_markdown_errors(
+                        data, full_md_path.read_text(encoding='utf-8'), retained))
+                files[full_md_path.name] = full_md_path
             full_counts = {'pages': full['document']['page_count'], 'blocks': len(full['blocks']),
                            'assets': len(full['assets'])}
             if not validator.errors:

@@ -8,6 +8,7 @@
 output/
   document.md
   document.json
+  document.full.md
   document.full.json
   images/
     p001_fig_001.png
@@ -15,9 +16,11 @@ output/
 
 工作目录使用上述文件名，交付时用原文件名替换 `document`。默认 `.md` 和 `.json` 只含正文，逐块内容和顺序一致。`.full.json` 从首页到末页保留可见的文档内容，包括封面、扉页、版权页、目录、正文及书后材料。全文 JSON 逐页保存已有文字与扫描或图形页面的原貌图，包括正文页上的页眉、页脚和原有错字。所有页面均跳过 OCR、模型处理、纠错和内容校验。正文 JSON 独立恢复段落、标题、图表和公式。两份 JSON 用源文件标识、物理页和坐标对应原文，全文块 ID 以 `s` 开头，正文块 ID 以 `b` 开头。
 
-两份 JSON 的 `document.page_count` 都为原 PDF 或 Word 本次渲染的总页数。`document.content_scope` 分别记录正文与全文的范围。正文 JSON 在 `pages` 中以 `excluded: true` 标注整页排除的页面，这些页的块只进入全文 JSON。目录与正文同页时，裁点以未旋转 PDF 坐标记录，正文 JSON 从正文首块开始收录。`--pages` 只指定正文物理页范围。`--scope full` 单独改变 Markdown，在校对后的正文前后附上相应的原文。两种选项均保留完整的全文 JSON。
+`.full.md` 是全文 Markdown，按页序连接三部分：正文之前的原文（封面、版权页、目录等）、校对后的正文、正文之后的原文（后记、索引等）。中间部分与 `.md` 的正文逐块相同；前后部分取自全文留存的原文字与原貌图，与 `.full.json` 一样不做 OCR、纠错和内容校验。目录与正文同页时，裁点以上的原文也放在正文之前。
 
-三份文件在同一目录，图片链接都相对此目录解析。每份 JSON 的 `assets` 只列其自身引用的图片。ZIP 含三份文件及其引用的全部图片，共用图片只打包一份。
+两份 JSON 的 `document.page_count` 都为原 PDF 或 Word 本次渲染的总页数。`document.content_scope` 分别记录正文与全文的范围。正文 JSON 在 `pages` 中以 `excluded: true` 标注整页排除的页面，这些页的块只进入全文 JSON。目录与正文同页时，裁点以未旋转 PDF 坐标记录，正文 JSON 从正文首块开始收录。`--pages` 只指定正文物理页范围，范围外的页作为原文进入 `.full.md`，全文 JSON 保持完整。旧版的 `--scope full` 仍可使用，它让 `.md` 与 `.full.md` 内容相同。
+
+四份文件在同一目录，图片链接都相对此目录解析。每份 JSON 的 `assets` 只列其自身引用的图片。`.full.md` 引用正文图片和全文 JSON 的原貌图；正文首页裁点以上区域的原貌图（`images/pNNNN_prefix.png`）只供 `.full.md` 使用，路径列在正文 JSON 的 `markdown_assets`。ZIP 含四份文件及其引用的全部图片，共用图片只打包一份。
 
 Word 输入使用原 DOCX 或 DOC 的 `source_filename` 和 `source_sha256`。当 `pagination` 为 `rendered_word` 时，页数、来源页码及坐标对应本次本地渲染的 PDF，`render_sha256` 标识这份版面。Word 中所用的字体和排版软件可能影响分页。渲染副本留在工作目录，交付包只含请求的输出。
 

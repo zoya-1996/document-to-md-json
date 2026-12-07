@@ -10,7 +10,7 @@ import tempfile
 from validate_bundle import atomic_zip
 
 
-def deliver(run, doc, validator, parent, make_zip, name=None, full_assets=None):
+def deliver(run, doc, validator, parent, make_zip, name=None, full_assets=None, full_markdown=False):
     """Copy validated inputs into a clean, newly named directory under parent."""
     parent = Path(parent).resolve()
     parent.mkdir(parents=True, exist_ok=True)
@@ -27,6 +27,9 @@ def deliver(run, doc, validator, parent, make_zip, name=None, full_assets=None):
         names['full_json'] = stem + '.full.json'
         sources[names['full_json']] = bundle / 'document.full.json'
         sources.update(full_assets)
+        if full_markdown:
+            names['full_markdown'] = stem + '.full.md'
+            sources[names['full_markdown']] = bundle / 'document.full.md'
 
     with tempfile.TemporaryDirectory(prefix='.pdf-export-', dir=parent) as staging:
         ready = Path(staging) / 'files'

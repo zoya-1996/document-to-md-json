@@ -1,16 +1,17 @@
 # 文档转 Markdown 与 JSON（document-to-md-json）
 
-把 PDF、DOCX、DOC 文档转换为正文 Markdown、正文 JSON 和全文 JSON 的 Agent Skill。本地脚本先生成初稿，再由会话中的模型对照原页图片逐项核对疑点，最后抽样比对后交付。
+把 PDF、DOCX、DOC 文档转换为正文 Markdown、正文 JSON、全文 Markdown 和全文 JSON 的 Agent Skill。本地脚本先生成初稿，再由会话中的模型对照原页图片逐项核对疑点，最后抽样比对后交付。
 
 适用于书籍、报告、论文、表单，以及含扫描页、公式、表格、图表的复杂文档。
 
 ## 输出
 
-每份文档默认交付三份文件，共用原文件名：
+每份文档默认交付四份文件，共用原文件名：
 
 | 文件 | 内容 |
 | --- | --- |
 | `<名称>.md` | 正文 Markdown。去掉封面、目录和书后附属材料，图片以相对路径引用 |
+| `<名称>.full.md` | 全文 Markdown。按页序连接封面、目录等书前材料、校对后的正文和书后材料。正文部分与 `.md` 相同，书前书后部分保留原文、不经校对 |
 | `<名称>.json` | 正文 JSON。按块记录标题、段落、表格、公式和插图，每块带原文页码与坐标，并经过校验 |
 | `<名称>.full.json` | 全文 JSON。从首页到末页原样保存已有文字和原貌图，含封面、目录、页眉页脚，不做 OCR 和纠错 |
 | `images/` | Markdown 与 JSON 引用的图片 |
@@ -93,7 +94,6 @@ sh "$SKILL_DIR/scripts/run_native.sh" finish "$RUN" --decisions "$RUN/decisions.
 `draft` 的常用选项：
 
 - `--pages 起页-止页`：指定正文的物理页范围
-- `--scope full`：Markdown 导出全文（正文 JSON 仍按正文范围）
 - 可一次列出多个文件，每份文档各自生成运行目录
 
 ## 环境变量
