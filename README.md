@@ -22,15 +22,50 @@
 - Python 3 与 [PyMuPDF](https://pymupdf.readthedocs.io/)。首次运行时，启动器会自动创建虚拟环境并安装 PyMuPDF（优先使用 `uv`，否则用 `pip`）。
 - 转换 Word（DOCX、DOC）需要本地安装 [LibreOffice](https://www.libreoffice.org/)，用于生成分页版面。
 
-## 安装为 Skill
+## 安装
 
-把整个目录放到 Agent 的 skills 目录下，例如 Claude Code：
+### 方式一：通过 SkillHub 安装
+
+本技能已发布到 [SkillHub](https://skillhub.cn)，名称为 `@user_460a1184/doc-md-basic`。
+
+**让 Agent 自动安装**：在 Claude Code、Cursor、Codex、CodeBuddy 等支持 Skill 的 Agent 中发送：
+
+```text
+请根据 https://skillhub.cn/install/skillhub.md，安装 @user_460a1184/doc-md-basic
+```
+
+**手动安装**：
+
+```sh
+# 1. 安装 SkillHub 命令行工具（已安装可跳过，用 skillhub --version 检查）
+curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash
+
+# 2. 安装本技能，--dir 填当前 Agent 的 skills 目录
+skillhub install @user_460a1184/doc-md-basic --dir ~/.claude/skills/
+```
+
+`--dir` 不能省略，否则技能会装到当前目录的 `./skills/`，Agent 识别不到。安装后重启 Agent。只装命令行工具、不装默认 Skill 时，在第 1 步末尾加 `-s -- --cli-only`。
+
+常见 Agent 的 skills 目录：
+
+| Agent | skills 目录 |
+| --- | --- |
+| Claude Code | `~/.claude/skills/` |
+| Cursor | `~/.cursor/skills/` |
+| Codex | `~/.codex/skills/` 或项目内 `.agents/skills/` |
+| CodeBuddy | `~/.codebuddy/skills/` 或项目内 `.codebuddy/skills/` |
+| Windsurf | `~/.codeium/windsurf/skills/` 或项目内 `.windsurf/skills/` |
+| Gemini CLI | `~/.gemini/skills/` |
+
+### 方式二：从 GitHub 安装
+
+把整个仓库克隆到 Agent 的 skills 目录下，例如 Claude Code：
 
 ```sh
 git clone git@github.com:zoya-1996/document-to-md-json.git ~/.claude/skills/document-to-md-json
 ```
 
-之后在会话中让模型转换 PDF 或 Word 文档即可，模型会按 [SKILL.md](SKILL.md) 中的流程操作。
+安装后在会话中让模型转换 PDF 或 Word 文档即可，模型会按 [SKILL.md](SKILL.md) 中的流程操作。
 
 ## 命令行用法
 
