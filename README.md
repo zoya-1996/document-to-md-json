@@ -38,13 +38,15 @@
 
 ```sh
 # 1. 安装 SkillHub 命令行工具（已安装可跳过，用 skillhub --version 检查）
-curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash
+curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash -s -- --cli-only
 
 # 2. 安装本技能，--dir 填当前 Agent 的 skills 目录
-skillhub install @user_460a1184/doc-md-basic --dir ~/.claude/skills/
+skillhub install doc-md-basic --dir ~/.claude/skills/
 ```
 
-`--dir` 不能省略，否则技能会装到当前目录的 `./skills/`，Agent 识别不到。安装后重启 Agent。只装命令行工具、不装默认 Skill 时，在第 1 步末尾加 `-s -- --cli-only`。
+- 第 1 步的 `--cli-only` 表示只装命令行工具。去掉它会同时往 `~/.openclaw/` 安装 OpenClaw 专用的技能，不用 OpenClaw 时不需要。
+- 第 2 步装到 `~/.claude/skills/doc-md-basic/`。也可以写全名 `@user_460a1184/doc-md-basic`，装的是同一个技能，但会多一层目录（`~/.claude/skills/@user_460a1184/doc-md-basic/`），Agent 可能识别不到。
+- `--dir` 不能省略，否则技能会装到当前目录的 `./skills/`，Agent 识别不到。安装后重启 Agent。
 
 常见 Agent 的 skills 目录：
 
