@@ -1,6 +1,6 @@
 ---
 name: document-to-md-json
-version: 1.1.0
+version: 1.1.1
 display_name: 文档转 Markdown 与 JSON
 display_name_en: Document to Markdown & JSON
 description: 在 DSH 当前会话中将 PDF、DOCX 或 DOC 转为正文 Markdown、正文校验 JSON、全文 Markdown 和原样保留的全文 JSON。适用于书籍、报告、论文、表单以及含扫描页、公式、图表的文档。

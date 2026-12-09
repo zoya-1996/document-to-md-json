@@ -101,7 +101,7 @@ Word 正文块的可选字段 `word_paragraph` 指向 Word 主文档中的顶层
 
 ## 图片资源
 
-图块记录 `asset_id` 和 `path`；`assets` 中使用相同 `asset_id`、`path`。例如：
+图块记录 `asset_id` 和 `path`；`assets` 中使用相同 `asset_id`、`path`。插图文件是 PNG 或 JPEG，以 `path` 的扩展名为准（整幅是 JPEG 照片的插图交付 `.jpg`）。例如：
 
 ```json
 {

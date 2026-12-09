@@ -1,4 +1,11 @@
-"""Render deliverable PNGs from the source page, retaining text and image overlays."""
+"""Render deliverable figures from the source page, retaining text and image overlays.
+
+Vector artwork has no resolution of its own and is rendered sharply as PNG. A
+figure that is an embedded raster carries no more detail than that raster: it
+is rendered at the raster's own resolution, and kept as JPEG when the raster
+was stored lossily, since rendering a photo as an enlarged PNG multiplies its
+size without adding detail.
+"""
 
 from math import hypot, sqrt
 
@@ -9,6 +16,10 @@ except ImportError:
 
 
 FIGURE_SCALE = 8  # 576 pixels per inch in PDF points
+RASTER_FLOOR = 2  # keeps overlaid text legible on low-resolution rasters
+RASTER_COVERAGE = .9
+JPEG_QUALITY = 90
+LOSSY_FILTERS = ("/DCTDecode", "/JPXDecode")
 MAX_EDGE = 4096
 MAX_PIXELS = 12_000_000
 
@@ -41,8 +52,36 @@ def _render(page, box, target):
     return pix
 
 
+def _lossy(page, image):
+    xref = image.get("xref")
+    if not xref:
+        return False
+    try:
+        kind, value = page.parent.xref_get_key(xref, "Filter")
+    except (RuntimeError, ValueError):
+        return False
+    return kind in ("name", "array") and any(name in value for name in LOSSY_FILTERS)
+
+
 def render_figure(page, box, images):
-    return _render(page, box, max(FIGURE_SCALE, _native_scale(images, box, .25)))
+    """Return the figure pixmap and the file extension to save it under.
+
+    ``images`` come from ``get_image_info``; pass ``xrefs=True`` there so lossy
+    rasters can be recognised, otherwise such figures stay PNG.
+    """
+    area = box.get_area()
+    rasters = [im for im in images if (pymupdf.Rect(im["bbox"]) & box).get_area() >= .05 * area]
+    covered = sum((pymupdf.Rect(im["bbox"]) & box).get_area() for im in rasters)
+    if rasters and covered >= RASTER_COVERAGE * area:
+        scale = max(RASTER_FLOOR, _native_scale(rasters, box, .05))
+        jpeg = all(_lossy(page, im) for im in rasters)
+        return _render(page, box, scale), "jpg" if jpeg else "png"
+    return _render(page, box, max(FIGURE_SCALE, _native_scale(images, box, .25))), "png"
+
+
+def save_figure(pix, path):
+    """Write a pixmap from ``render_figure``; the path suffix selects the format."""
+    pix.save(str(path), jpg_quality=JPEG_QUALITY)
 
 
 def render_facsimile(page, box):

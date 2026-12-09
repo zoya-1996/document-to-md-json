@@ -5,7 +5,7 @@ import inspect
 from pathlib import Path
 import re
 
-from native_images import render_figure
+from native_images import render_figure, save_figure
 
 try:
     import pymupdf as fitz
@@ -196,7 +196,7 @@ def extract_regions(page, lines, output_dir, clip=None):
     paths = page.get_drawings()
     if clip is not None:
         paths = [d for d in paths if d['rect'].y1 > clip.y0]
-    image_info = page.get_image_info()
+    image_info = page.get_image_info(xrefs=True)
     rasters = [box for im in image_info if not (box := fitz.Rect(im["bbox"]) & bounds).is_empty]
     raster_area = bounds.get_area()
     font_weights = Counter()
@@ -210,11 +210,11 @@ def extract_regions(page, lines, output_dir, clip=None):
         # Captions remain ordinary source text for reading order and auditing.
         idx = len(assets)+1
         aid = f"p{p:04d}_fig_{idx:02d}"
-        path = f"images/{aid}.png"
+        pix, ext = render_figure(page, rect, image_info)
+        path = f"images/{aid}.{ext}"
         dst = Path(output_dir)/path
         dst.parent.mkdir(parents=True, exist_ok=True)
-        pix = render_figure(page, rect, image_info)
-        pix.save(str(dst))
+        save_figure(pix, dst)
         label = (cap or {}).get("text", "").strip()
         alt = label.replace("\\","\\\\").replace("[","\\[").replace("]","\\]")
         indexed = [ln["text"] for ln in lines if _contains_center(rect,fitz.Rect(ln["bbox"]))]

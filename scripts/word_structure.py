@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import pymupdf
-from native_images import render_figure
+from native_images import render_figure, save_figure
 from native_regions import _md_table
 
 
@@ -470,10 +470,10 @@ def _check_images(drawings, legacy, archive, part, pdf, regions, assets, bundle,
                                detail=f'Word 绘图 {i} 与文字重叠，对照原 Word 确认图像和阅读顺序。'))
             continue
         aid = f'word_image_{i:04d}'
-        path = f'images/{aid}.png'
+        pix, ext = render_figure(page, box, images=[im])
+        path = f'images/{aid}.{ext}'
         (bundle/'images').mkdir(exist_ok=True)
-        pix = render_figure(page, box, images=[im])
-        pix.save(bundle/path)
+        save_figure(pix, bundle/path)
         assets.append(dict(asset_id=aid, path=path, kind='figure', page=n, bbox=list(box),
                            width_px=pix.width, height_px=pix.height))
         alt = next((e.get('descr') for e in drawing.iter() if _tag(e) == 'docPr' and e.get('descr')), '')
